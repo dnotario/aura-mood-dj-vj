@@ -1,5 +1,6 @@
 import { createSyncChannel } from './sync/channel.js';
 import { StageRenderer } from './visuals/stageRenderer.js';
+import { LiveVideoFeed } from './visuals/liveVideo.js';
 import { getMoodById } from './visuals/moods.js';
 
 const canvas = document.getElementById('stage-canvas');
@@ -12,6 +13,8 @@ const toastTitle = document.getElementById('stage-toast-title');
 const toastSub = document.getElementById('stage-toast-sub');
 
 const renderer = new StageRenderer(canvas);
+const videoFeed = new LiveVideoFeed();
+renderer.setVideoFeed(videoFeed);
 
 let linked = false;
 let lastPacketMs = 0;
@@ -52,7 +55,7 @@ function showTrackBanner(title, artist, moodId) {
   }, 4200);
 }
 
-const channel = createSyncChannel('stage', (msg) => {
+const channel = createSyncChannel('stage', async (msg) => {
   if (msg.type === 'frame') {
     lastPacketMs = performance.now();
     if (!linked) {
@@ -74,12 +77,34 @@ const channel = createSyncChannel('stage', (msg) => {
         msg.telemetry.moodA
       );
     }
+  } else if (msg.type === 'video-control') {
+    try {
+      if (msg.mode === 'off') {
+        videoFeed.stop();
+      } else if (msg.mode === 'camera') {
+        await videoFeed.startCamera();
+      } else if (msg.mode === 'file' && msg.blob) {
+        await videoFeed.startBlob(msg.blob, msg.name || 'Video Loop');
+      }
+    } catch {
+      // Fallback: Controller will still mirror frames if camera permission wasn't shared
+    }
+  } else if (msg.type === 'video-frame' && msg.bitmap) {
+    // Only use mirrored screen/camera frames if Stage doesn't have its own native stream
+    if (videoFeed.mode === 'off' || videoFeed.mode === 'mirror') {
+      videoFeed.setExternalFrame(msg.bitmap, msg.label || 'Live Video');
+    } else {
+      try {
+        msg.bitmap.close();
+      } catch {
+        // ignore
+      }
+    }
   } else if (msg.type === 'controller-ping') {
     channel.post('stage-hello', { fullscreen: Boolean(document.fullscreenElement) });
   }
 });
 
-// Announce presence to Controller on load and periodically until linked
 channel.post('stage-hello', { fullscreen: false });
 const helloInterval = setInterval(() => {
   if (!linked || performance.now() - lastPacketMs > 3000) {
@@ -89,6 +114,7 @@ const helloInterval = setInterval(() => {
 
 window.addEventListener('beforeunload', () => {
   clearInterval(helloInterval);
+  videoFeed.stop();
   channel.post('stage-bye');
   channel.close();
 });
@@ -110,7 +136,6 @@ document.addEventListener('fullscreenchange', () => {
   revealOverlayTemporarily();
 });
 
-// Main 60fps render loop (smooth idle ambient motion even before audio starts)
 function frame(now) {
   if (!linked || now - lastPacketMs > 1800) {
     if (linked && now - lastPacketMs > 2500) {

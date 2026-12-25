@@ -2,6 +2,7 @@ import { DJEngine } from './audio/djEngine.js';
 import { createSyncChannel } from './sync/channel.js';
 import { MOODS, getMoodById } from './visuals/moods.js';
 import { StageRenderer } from './visuals/stageRenderer.js';
+import { LiveVideoFeed } from './visuals/liveVideo.js';
 import { WaveformView } from './ui/waveformCanvas.js';
 
 const engine = new DJEngine();
@@ -35,13 +36,24 @@ const xfSnapA = document.getElementById('xf-snap-a');
 const xfSnapB = document.getElementById('xf-snap-b');
 
 const moodListEl = document.getElementById('mood-list');
+const worldTabButtons = Array.from(document.querySelectorAll('.world-tab'));
 const btnAutoMood = document.getElementById('btn-auto-mood');
 const vjIntensity = document.getElementById('vj-intensity');
 const vjSpeed = document.getElementById('vj-speed');
 const vjReact = document.getElementById('vj-react');
+const vjVblend = document.getElementById('vj-vblend');
 const vjIntV = document.getElementById('vj-int-v');
 const vjSpdV = document.getElementById('vj-spd-v');
 const vjRctV = document.getElementById('vj-rct-v');
+const vjVblendV = document.getElementById('vj-vblend-v');
+
+const videoLed = document.getElementById('video-led');
+const videoStatusEl = document.getElementById('video-status');
+const btnVidCam = document.getElementById('btn-vid-cam');
+const btnVidScreen = document.getElementById('btn-vid-screen');
+const btnVidFile = document.getElementById('btn-vid-file');
+const btnVidOff = document.getElementById('btn-vid-off');
+const videoFileInput = document.getElementById('video-file-input');
 
 const crateListEl = document.getElementById('crate-list');
 const dropzoneEl = document.getElementById('dropzone');
@@ -53,36 +65,78 @@ const statusLogEl = document.getElementById('status-log');
 // --- VJ State ---
 let autoMood = true;
 let manualMoodId = 'solaris';
+let activeWorldGroup = 'all';
 let stageWindowRef = null;
 let stageConnected = false;
-let lastStageHelloMs = 0;
+
+let lastVideoBlob = null;
+let lastVideoBlobName = '';
+let lastMirrorFrameMs = 0;
+
+// Offscreen canvas for mirroring Screen Capture frames cleanly to Stage window
+const mirrorCanvas = document.createElement('canvas');
+mirrorCanvas.width = 640;
+mirrorCanvas.height = 360;
+const mirrorCtx = mirrorCanvas.getContext('2d');
 
 const vjControls = {
   intensity: 0.88,
   speed: 1.0,
   reactivity: 0.92,
+  videoBlend: 0.0,
   fxFlash: false,
   fxWarp: false,
   fxMirror: false,
   fxSolarize: false,
   fxFreeze: false,
+  fxGlitch: false,
+  fxPixel: false,
+  fxKaleido: false,
+  fxCrt: false,
+  fxStrobe: false,
   showToasts: true,
 };
+
+const latchedFx = new Set();
+
+// --- Live Video Feed Manager ---
+const videoFeed = new LiveVideoFeed((status) => {
+  if (status.mode === 'off') {
+    videoLed.className = 'led';
+    videoStatusEl.textContent = 'LIVE VIDEO: OFF';
+  } else {
+    videoLed.className = 'led on-green';
+    videoStatusEl.textContent = `LIVE VIDEO: ${status.label.toUpperCase()}`;
+  }
+  btnVidCam.classList.toggle('btn-active', status.mode === 'camera');
+  btnVidScreen.classList.toggle('btn-active', status.mode === 'screen');
+  btnVidFile.classList.toggle('btn-active', status.mode === 'file');
+});
+previewRenderer.setVideoFeed(videoFeed);
 
 // --- BroadcastChannel Sync to Second-Window Stage ---
 const channel = createSyncChannel('controller', (msg) => {
   if (msg.type === 'stage-hello') {
     stageConnected = true;
-    lastStageHelloMs = performance.now();
     updateStageLinkUI();
+    syncVideoToStage();
   } else if (msg.type === 'stage-bye') {
     stageConnected = false;
     updateStageLinkUI();
   }
 });
 
-// Ping any already-open Stage window on load
 channel.post('controller-ping');
+
+function syncVideoToStage() {
+  if (videoFeed.mode === 'off') {
+    channel.post('video-control', { mode: 'off' });
+  } else if (videoFeed.mode === 'camera') {
+    channel.post('video-control', { mode: 'camera' });
+  } else if (videoFeed.mode === 'file' && lastVideoBlob) {
+    channel.post('video-control', { mode: 'file', blob: lastVideoBlob, name: lastVideoBlobName });
+  }
+}
 
 function updateStageLinkUI() {
   if (stageConnected) {
@@ -117,6 +171,68 @@ btnFullscreenHere.addEventListener('click', () => {
   } else {
     document.exitFullscreen?.().catch(() => {});
   }
+});
+
+// --- Live Video Buttons ---
+function selectLiveVideoWorldIfNoneBlended() {
+  if (vjControls.videoBlend < 0.05) {
+    autoMood = false;
+    manualMoodId = 'livevideo';
+    btnAutoMood.classList.remove('btn-active');
+    renderMoodList();
+  }
+}
+
+btnVidCam.addEventListener('click', async () => {
+  try {
+    await videoFeed.startCamera();
+    lastVideoBlob = null;
+    channel.post('video-control', { mode: 'camera' });
+    selectLiveVideoWorldIfNoneBlended();
+    engine.log('Live camera connected — synced to WebGL2 shader pipeline & Stage window.', 'ok');
+  } catch (err) {
+    engine.log(`Camera unavailable: ${err.message}`, 'warn');
+  }
+});
+
+btnVidScreen.addEventListener('click', async () => {
+  try {
+    await videoFeed.startScreen();
+    lastVideoBlob = null;
+    selectLiveVideoWorldIfNoneBlended();
+    engine.log('Screen/Tab video connected — mirroring live into Stage shader pipeline.', 'ok');
+  } catch (err) {
+    engine.log(`Screen capture cancelled or unavailable: ${err.message}`, 'warn');
+  }
+});
+
+btnVidFile.addEventListener('click', () => videoFileInput.click());
+videoFileInput.addEventListener('change', async () => {
+  const file = videoFileInput.files?.[0];
+  videoFileInput.value = '';
+  if (!file) return;
+  try {
+    lastVideoBlob = file;
+    lastVideoBlobName = file.name.replace(/\.[^/.]+$/, '');
+    await videoFeed.startBlob(file, lastVideoBlobName);
+    channel.post('video-control', { mode: 'file', blob: file, name: lastVideoBlobName });
+    selectLiveVideoWorldIfNoneBlended();
+    engine.log(`Looping video "${lastVideoBlobName}" loaded into shader pipeline.`, 'ok');
+  } catch (err) {
+    engine.log(`Could not load video file: ${err.message}`, 'warn');
+  }
+});
+
+btnVidOff.addEventListener('click', () => {
+  videoFeed.stop();
+  lastVideoBlob = null;
+  channel.post('video-control', { mode: 'off' });
+  engine.log('Live video feed stopped.', 'info');
+});
+
+vjVblend.addEventListener('input', () => {
+  vjControls.videoBlend = parseFloat(vjVblend.value);
+  vjVblendV.textContent = `${Math.round(vjControls.videoBlend * 100)}%`;
 });
 
 // --- Deck UI Binding ---
@@ -240,7 +356,7 @@ const deckUIs = {
 
 // --- Mixer Controls ---
 crossfaderEl.addEventListener('input', () => {
-  engine.transition = null; // Manual override cancels auto-transition
+  engine.transition = null;
   engine.setCrossfader(parseFloat(crossfaderEl.value));
 });
 xfSnapA.addEventListener('click', () => {
@@ -276,16 +392,23 @@ btnRecord.addEventListener('click', () => {
   recLed.className = on ? 'led on-coral' : 'led';
 });
 
-// --- Mood Worlds UI ---
+// --- Visual Worlds Selector (15 Worlds + Category Filter Tabs) ---
+function matchesGroup(mood, group) {
+  if (group === 'all') return true;
+  if (group === 'fx') return mood.group === 'fx' || mood.group === 'video';
+  return mood.group === group;
+}
+
 function renderMoodList() {
   moodListEl.innerHTML = '';
   for (const mood of MOODS) {
+    if (!matchesGroup(mood, activeWorldGroup)) continue;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `mood-btn${!autoMood && manualMoodId === mood.id ? ' selected' : ''}`;
     btn.dataset.mood = mood.id;
     btn.innerHTML = `
-      <div>
+      <div class="mood-btn-text">
         <div class="mood-name">${mood.name}</div>
         <div class="mood-vibe">${mood.vibe}</div>
       </div>
@@ -298,10 +421,18 @@ function renderMoodList() {
       manualMoodId = mood.id;
       btnAutoMood.classList.remove('btn-active');
       renderMoodList();
-      engine.log(`Mood world locked to "${mood.name}"`, 'info');
+      engine.log(`Visual world switched to "${mood.name}"`, 'info');
     });
     moodListEl.appendChild(btn);
   }
+}
+
+for (const tab of worldTabButtons) {
+  tab.addEventListener('click', () => {
+    activeWorldGroup = tab.dataset.group;
+    for (const t of worldTabButtons) t.classList.toggle('active', t === tab);
+    renderMoodList();
+  });
 }
 
 btnAutoMood.addEventListener('click', () => {
@@ -323,21 +454,53 @@ vjReact.addEventListener('input', () => {
   vjRctV.textContent = `${Math.round(vjControls.reactivity * 100)}%`;
 });
 
-// Momentary FX Pads
+// --- 10 Live VJ FX Pads (Hold for Momentary, Shift+Click to Latch) ---
 const fxPadButtons = Array.from(document.querySelectorAll('.fx-pad'));
-function setFx(name, active) {
-  vjControls[name] = active;
+
+function updateFxPadStyles() {
   for (const b of fxPadButtons) {
-    if (b.dataset.fx === name) b.classList.toggle('active', active);
+    const fx = b.dataset.fx;
+    const isLatched = latchedFx.has(fx);
+    const isActive = Boolean(vjControls[fx]);
+    b.classList.toggle('latched', isLatched);
+    b.classList.toggle('active', isActive && !isLatched);
   }
 }
+
+function setFxMomentary(name, down) {
+  if (latchedFx.has(name)) {
+    vjControls[name] = true;
+  } else {
+    vjControls[name] = down;
+  }
+  updateFxPadStyles();
+}
+
+function toggleFxLatch(name) {
+  if (latchedFx.has(name)) {
+    latchedFx.delete(name);
+    vjControls[name] = false;
+  } else {
+    latchedFx.add(name);
+    vjControls[name] = true;
+  }
+  updateFxPadStyles();
+}
+
 for (const btn of fxPadButtons) {
   const fx = btn.dataset.fx;
   btn.addEventListener('pointerdown', (e) => {
+    if (e.shiftKey) {
+      e.preventDefault();
+      toggleFxLatch(fx);
+      return;
+    }
     btn.setPointerCapture(e.pointerId);
-    setFx(fx, true);
+    setFxMomentary(fx, true);
   });
-  const release = () => setFx(fx, false);
+  const release = () => {
+    if (!latchedFx.has(fx)) setFxMomentary(fx, false);
+  };
   btn.addEventListener('pointerup', release);
   btn.addEventListener('pointercancel', release);
 }
@@ -376,7 +539,18 @@ function renderCrate() {
 }
 
 async function ingestLocalFiles(files) {
-  const audioFiles = Array.from(files).filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name));
+  const arr = Array.from(files);
+  const videoFile = arr.find((f) => f.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name));
+  if (videoFile) {
+    lastVideoBlob = videoFile;
+    lastVideoBlobName = videoFile.name.replace(/\.[^/.]+$/, '');
+    await videoFeed.startBlob(videoFile, lastVideoBlobName);
+    channel.post('video-control', { mode: 'file', blob: videoFile, name: lastVideoBlobName });
+    selectLiveVideoWorldIfNoneBlended();
+    engine.log(`Dropped video loop "${lastVideoBlobName}" into Live Video shader.`, 'ok');
+  }
+
+  const audioFiles = arr.filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name));
   if (audioFiles.length === 0) return;
 
   let firstAdded = null;
@@ -388,7 +562,7 @@ async function ingestLocalFiles(files) {
       artist: 'Local Audio',
       license: 'Local File',
       file,
-      mood: MOODS[engine.library.length % MOODS.length].id,
+      mood: MOODS[engine.library.length % 14].id,
       tag: 'Local',
     };
     engine.library.unshift(meta);
@@ -396,7 +570,7 @@ async function ingestLocalFiles(files) {
   }
 
   renderCrate();
-  engine.log(`Added ${audioFiles.length} local file(s) to crate — pre-analyzing first track...`, 'ok');
+  engine.log(`Added ${audioFiles.length} local audio file(s) to crate — pre-analyzing first track...`, 'ok');
 
   if (firstAdded) {
     const targetDeck = !engine.decks.A.isPlaying ? 'A' : !engine.decks.B.isPlaying ? 'B' : 'B';
@@ -445,12 +619,28 @@ dropzoneEl.addEventListener('drop', (e) => {
 });
 
 // --- Keyboard Shortcuts ---
-const FX_KEY_MAP = { q: 'fxFlash', w: 'fxWarp', e: 'fxMirror', r: 'fxSolarize', t: 'fxFreeze' };
+const FX_KEY_MAP = {
+  q: 'fxFlash',
+  w: 'fxWarp',
+  e: 'fxMirror',
+  r: 'fxSolarize',
+  t: 'fxFreeze',
+  z: 'fxGlitch',
+  x: 'fxPixel',
+  c: 'fxKaleido',
+  v: 'fxCrt',
+  b: 'fxStrobe',
+};
+
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   const key = e.key.toLowerCase();
   if (FX_KEY_MAP[key]) {
-    setFx(FX_KEY_MAP[key], true);
+    if (e.shiftKey) {
+      if (!e.repeat) toggleFxLatch(FX_KEY_MAP[key]);
+    } else {
+      setFxMomentary(FX_KEY_MAP[key], true);
+    }
     return;
   }
   if (e.code === 'Space') {
@@ -460,7 +650,7 @@ window.addEventListener('keydown', (e) => {
     else deckUIs[engine.getActiveDeckId()].play.click();
   } else if (key === 'm') {
     engine.triggerMixNow();
-  } else if (key >= '1' && key <= '5') {
+  } else if (key >= '1' && key <= '9') {
     const mood = MOODS[parseInt(key, 10) - 1];
     if (mood) {
       autoMood = false;
@@ -476,7 +666,9 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   const key = e.key.toLowerCase();
-  if (FX_KEY_MAP[key]) setFx(FX_KEY_MAP[key], false);
+  if (FX_KEY_MAP[key] && !latchedFx.has(FX_KEY_MAP[key])) {
+    setFxMomentary(FX_KEY_MAP[key], false);
+  }
 });
 
 // --- Engine State Sync to Booth UI ---
@@ -511,7 +703,6 @@ engine.onLog(({ msg }) => {
 function frame(now) {
   engine.tick();
 
-  // Keep sliders synchronized during automated transitions
   if (engine.transition) {
     crossfaderEl.value = engine.crossfader.toFixed(3);
     const pct = Math.round(engine.transition.progress * 100);
@@ -530,7 +721,6 @@ function frame(now) {
     xfStatus.textContent = 'CROSSFADER · EQUAL POWER';
   }
 
-  // Update Deck waveforms & timers
   for (const id of ['A', 'B']) {
     const deck = engine.decks[id];
     const ui = deckUIs[id];
@@ -542,10 +732,7 @@ function frame(now) {
     }
   }
 
-  // Compute blended lookahead visual telemetry
   const telemetry = engine.getVisualTelemetry(autoMood ? null : manualMoodId);
-
-  // If idle, gently animate ambient preview so canvas feels alive
   const visualPacket = telemetry.playing
     ? telemetry
     : {
@@ -562,15 +749,28 @@ function frame(now) {
         moodMix: 0,
       };
 
-  // Render inline mirror preview
   previewRenderer.resize(1.5);
   previewRenderer.updateTarget(visualPacket, vjControls);
   previewRenderer.render(now);
 
-  // Broadcast 60fps frame packet to Stage window
   channel.post('frame', { telemetry: visualPacket, controls: vjControls });
 
-  // Update HUD chips & meters
+  // Mirror Screen Capture frames at ~24fps to Stage window over BroadcastChannel
+  if (stageConnected && videoFeed.mode === 'screen' && videoFeed.active && now - lastMirrorFrameMs > 40) {
+    lastMirrorFrameMs = now;
+    try {
+      mirrorCtx.drawImage(videoFeed.video, 0, 0, mirrorCanvas.width, mirrorCanvas.height);
+      createImageBitmap(mirrorCanvas)
+        .then((bitmap) => {
+          channel.post('video-frame', { bitmap, label: videoFeed.label });
+          bitmap.close();
+        })
+        .catch(() => {});
+    } catch {
+      // ignore frame copy error
+    }
+  }
+
   const moodObj = getMoodById(visualPacket.moodA);
   hudMood.textContent = `STAGE · ${moodObj.name.toUpperCase()}${visualPacket.moodMix > 0.05 ? ' ⇄ ' + getMoodById(visualPacket.moodB).name.toUpperCase() : ''}`;
 
@@ -599,7 +799,6 @@ function frame(now) {
   meterMid.style.transform = `scaleY(${Math.max(0.12, Math.min(1, visualPacket.mid))})`;
   meterHigh.style.transform = `scaleY(${Math.max(0.12, Math.min(1, visualPacket.high))})`;
 
-  // Track if stage window closed
   if (stageWindowRef && stageWindowRef.closed && stageConnected) {
     stageConnected = false;
     updateStageLinkUI();
@@ -608,7 +807,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// --- Boot: Load Public Domain CC0 Manifest & Preload Deck A + B ---
+// --- Boot ---
 async function boot() {
   renderMoodList();
   try {
@@ -618,15 +817,13 @@ async function boot() {
     renderCrate();
 
     if (engine.library.length >= 1) {
-      // Load Track 1 onto Deck A and Track 2 onto Deck B ahead of time
-      // Note: AudioContext can decodeAudioData on load even while suspended!
       await engine.loadTrackToDeck('A', engine.library[0]);
       engine.queueCursor = 1;
       if (engine.library.length >= 2) {
         await engine.loadTrackToDeck('B', engine.library[1]);
         engine.queueCursor = 2 % engine.library.length;
       }
-      engine.log('Deck A & Deck B pre-analyzed ahead of playback. Click Play or Pop Out Stage Window!', 'ok');
+      engine.log('Deck A & Deck B pre-analyzed · 15 visual worlds & live video ready!', 'ok');
     }
   } catch (err) {
     engine.log(`Could not load starter manifest: ${err.message}`, 'warn');

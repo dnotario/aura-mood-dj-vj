@@ -199,14 +199,45 @@
 
       <!-- Right: VJ Mood Worlds + Performance FX + Public Domain Crate -->
       <aside class="right-column">
-        <!-- Mood Visual Worlds -->
+        <!-- Visual Worlds (Moods, Demoscene, Kinetic & Live Video) -->
         <div class="panel">
           <div class="panel-header">
-            <span class="panel-label">Mood Worlds</span>
+            <span class="panel-label">Visual Worlds (15)</span>
             <button id="btn-auto-mood" class="btn btn-sm btn-active" type="button">Auto-Match Track</button>
           </div>
 
+          <div class="world-tabs" role="tablist" aria-label="Visual world category">
+            <button class="world-tab active" data-group="all" type="button">All (15)</button>
+            <button class="world-tab" data-group="mood" type="button">Moods (5)</button>
+            <button class="world-tab" data-group="demo" type="button">Demoscene (6)</button>
+            <button class="world-tab" data-group="fx" type="button">FX / Video (4)</button>
+          </div>
+
           <div id="mood-list" class="mood-list"></div>
+
+          <!-- Live Video Input & Shader Overlay Strip -->
+          <div class="video-strip">
+            <div class="video-strip-row">
+              <span class="panel-label" style="display:flex;align-items:center;gap:6px;">
+                <span id="video-led" class="led"></span>
+                <span id="video-status">LIVE VIDEO: OFF</span>
+              </span>
+              <div class="video-btn-group">
+                <button id="btn-vid-cam" class="btn btn-sm" type="button">Camera</button>
+                <button id="btn-vid-screen" class="btn btn-sm" type="button">Screen</button>
+                <button id="btn-vid-file" class="btn btn-sm" type="button">Video File</button>
+                <button id="btn-vid-off" class="btn btn-sm" type="button">Off</button>
+                <input id="video-file-input" type="file" accept="video/*" hidden />
+              </div>
+            </div>
+            <div class="slider-col">
+              <div class="slider-head">
+                <span>VIDEO OVERLAY BLEND (OVER ANY SHADER)</span>
+                <span id="vj-vblend-v">0%</span>
+              </div>
+              <input id="vj-vblend" type="range" min="0" max="1" step="0.01" value="0" class="accent-teal" />
+            </div>
+          </div>
 
           <div class="vj-sliders">
             <div class="slider-col">
@@ -224,7 +255,7 @@
           </div>
 
           <div class="panel-header" style="margin-bottom: 6px;">
-            <span class="panel-label">Live VJ FX Pads (Hold or Keys Q–T)</span>
+            <span class="panel-label">Live VJ FX (Hold Q–T / Z–B · Shift+Click to Latch)</span>
           </div>
           <div class="fx-pads">
             <button class="fx-pad" data-fx="fxFlash" type="button"><span>FLASH</span><span class="fx-key">Q</span></button>
@@ -232,6 +263,11 @@
             <button class="fx-pad" data-fx="fxMirror" type="button"><span>MIRROR</span><span class="fx-key">E</span></button>
             <button class="fx-pad" data-fx="fxSolarize" type="button"><span>SOLAR</span><span class="fx-key">R</span></button>
             <button class="fx-pad" data-fx="fxFreeze" type="button"><span>FREEZE</span><span class="fx-key">T</span></button>
+            <button class="fx-pad" data-fx="fxGlitch" type="button"><span>GLITCH</span><span class="fx-key">Z</span></button>
+            <button class="fx-pad" data-fx="fxPixel" type="button"><span>PIXEL</span><span class="fx-key">X</span></button>
+            <button class="fx-pad" data-fx="fxKaleido" type="button"><span>KALEIDO</span><span class="fx-key">C</span></button>
+            <button class="fx-pad" data-fx="fxCrt" type="button"><span>CRT</span><span class="fx-key">V</span></button>
+            <button class="fx-pad" data-fx="fxStrobe" type="button"><span>STROBE</span><span class="fx-key">B</span></button>
           </div>
         </div>
 

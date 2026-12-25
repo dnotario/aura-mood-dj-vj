@@ -9,15 +9,20 @@ Full-screen generative WebGL2 mood visualization driven by a dual-deck beatmatch
   - **Stage Window (`stage.html`):** Pure edge-to-edge fullscreen WebGL2 canvas (`Pop Out Stage Window` → drag to a second monitor or TV → press `F` for fullscreen).
 - **Ahead-of-Time Audio Analysis (`src/audio/analyzer.js`):** Decodes full audio buffers before playback to compute 3-band RGB waveforms, BPM + phase-locked beatgrids, buildup zones, drop timestamps, and smart mix-in / mix-out phrase cues.
 - **Beatmatch & AI Auto-Mix (`src/audio/djEngine.js`):** Phase-locked BPM matching with octave folding, automated 8-bar transitions with Bar-5 bass swaps, and built-in master mix recording (`.webm`).
-- **5 WebGL2 Procedural Mood Worlds (`src/visuals/stageRenderer.js`):** *Solar Drift*, *Abyssal Tide*, *Horizon Tunnel*, *Prism Fracture*, and *Thermal Aurora*, cross-morphing seamlessly across deck transitions.
-- **Public Domain Starter Crate + Local Files:** Ships with 5 CC0 Public Domain MP3 tracks, plus drag-and-drop / file picker / folder picker (`showDirectoryPicker`) for your own MP3, WAV, FLAC, or OGG files.
+- **15 WebGL2 Visual Worlds (`src/visuals/stageRenderer.js`):**
+  - *Moods (5):* Solar Drift, Abyssal Tide, Horizon Tunnel, Prism Fracture, Thermal Aurora
+  - *Demoscene (6):* Chrome Blobs (3D raymarched metaballs), Voxel Flight, CRT Plasma, Roto-Checker, Hyper Starfield, Fractal Orbit
+  - *Kinetic FX & Live Video (4):* Lissajous Laser, Molten Cells, Analog Tape (VHS), and **Live Video FX** (Camera, Screen/Tab Capture, or looping `.mp4`/`.webm` files with audio-reactive RGB split, edge glow, and shader overlay blend across both windows!)
+- **Public Domain Starter Crate + Local Files:** Ships with 12 CC0 Public Domain tracks (7 House & Club + 5 Lo-Fi/Ambient/Synth), plus drag-and-drop / file picker / folder picker (`showDirectoryPicker`) for your own MP3, WAV, FLAC, OGG, or looping MP4/WebM video files.
 
 ## Keyboard Shortcuts
 
 - `Space` — Play / Pause active deck
 - `M` — Trigger AI 8-bar Beatmatch Mix Now
-- `1`–`5` — Switch Mood Worlds (`0` for Auto-Match Track)
-- `Q` / `W` / `E` / `R` / `T` — Hold momentary VJ FX pads (`FLASH`, `WARP`, `MIRROR`, `SOLARIZE`, `FREEZE`)
+- `1`–`9` — Quick-switch Visual Worlds (`0` for Auto-Match Track)
+- `Q` / `W` / `E` / `R` / `T` — Hold momentary VJ FX (`FLASH`, `WARP`, `MIRROR`, `SOLAR`, `FREEZE`)
+- `Z` / `X` / `C` / `V` / `B` — Hold momentary VJ FX (`GLITCH`, `PIXEL`, `KALEIDO`, `CRT`, `STROBE`)
+- `Shift` + Click (or `Shift` + FX key) — Latch / unlatch any FX pad
 - `F` (in Stage window) — Toggle Fullscreen
 
 ## Run Locally
