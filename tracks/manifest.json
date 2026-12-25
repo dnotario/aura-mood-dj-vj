@@ -1,6 +1,69 @@
 {
   "tracks": [
     {
+      "id": "funky-house",
+      "title": "Funky House",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/funky-house.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "solaris",
+      "tag": "Funky House"
+    },
+    {
+      "id": "liquid-flame",
+      "title": "Liquid Flame",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/liquid-flame.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "abyssal",
+      "tag": "Melodic House"
+    },
+    {
+      "id": "bouncer",
+      "title": "Bouncer",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/bouncer.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "monolith",
+      "tag": "Club / Bounce House"
+    },
+    {
+      "id": "tribal",
+      "title": "Tribal",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/tribal.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "ember",
+      "tag": "Tribal House"
+    },
+    {
+      "id": "ai-contact",
+      "title": "AI Contact",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/ai-contact.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "monolith",
+      "tag": "Tech House"
+    },
+    {
+      "id": "vengeance-electro",
+      "title": "Vengeance Electro",
+      "artist": "Of Far Different Nature",
+      "url": "./tracks/vengeance-electro.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "kaleido",
+      "tag": "Electro House"
+    },
+    {
+      "id": "slampe-synthwave-house",
+      "title": "Synthwave House",
+      "artist": "Slampe",
+      "url": "./tracks/slampe-synthwave-house.ogg",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "solaris",
+      "tag": "Synthwave House"
+    },
+    {
       "id": "chill-lofi",
       "title": "Chill Lo-Fi",
       "artist": "OpenGameArt CC0",

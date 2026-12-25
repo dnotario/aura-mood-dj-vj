@@ -32,6 +32,16 @@ Then open `http://127.0.0.1:4173` in Chrome.
 
 All bundled starter tracks in `tracks/` are dedicated to the public domain under **CC0 1.0 Universal**:
 
+### House & Club (Default Starter Set)
+- *Funky House* — Of Far Different Nature (CC0 1.0)
+- *Liquid Flame* — Of Far Different Nature (CC0 1.0)
+- *Bouncer* — Of Far Different Nature (CC0 1.0)
+- *Tribal* — Of Far Different Nature (CC0 1.0)
+- *AI Contact* — Of Far Different Nature (CC0 1.0)
+- *Vengeance Electro* — Of Far Different Nature (CC0 1.0)
+- *Synthwave House* — Slampe (CC0 1.0)
+
+### Lo-Fi, Ambient & Electronic
 - *Chill Lo-Fi* — OpenGameArt CC0
 - *A Cup of Tea* — TAD (CC0)
 - *Alison Night* — OpenGameArt CC0
