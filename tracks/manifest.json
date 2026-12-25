@@ -1,0 +1,49 @@
+{
+  "tracks": [
+    {
+      "id": "chill-lofi",
+      "title": "Chill Lo-Fi",
+      "artist": "OpenGameArt CC0",
+      "url": "./tracks/chill-lofi.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "abyssal",
+      "tag": "Chill / Lo-Fi"
+    },
+    {
+      "id": "a-cup-of-tea",
+      "title": "A Cup of Tea",
+      "artist": "TAD",
+      "url": "./tracks/a-cup-of-tea.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "solaris",
+      "tag": "Warm / Drift"
+    },
+    {
+      "id": "alison-night",
+      "title": "Alison Night",
+      "artist": "OpenGameArt CC0",
+      "url": "./tracks/alison-night.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "ember",
+      "tag": "Nocturnal / Ambient"
+    },
+    {
+      "id": "chipwave-01",
+      "title": "ChipWave 01",
+      "artist": "ABMU",
+      "url": "./tracks/chipwave-01.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "monolith",
+      "tag": "Synthwave / Pulse"
+    },
+    {
+      "id": "darkness-road",
+      "title": "Darkness Road (Remake)",
+      "artist": "MintoDog",
+      "url": "./tracks/darkness-road.mp3",
+      "license": "CC0 1.0 Public Domain",
+      "mood": "kaleido",
+      "tag": "Kinetic / Electronic"
+    }
+  ]
+}

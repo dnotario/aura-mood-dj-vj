@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA — AI Mood DJ/VJ Controller Booth</title>
+  <meta name="description" content="Dual-deck beatmatch DJ engine with ahead-of-time waveform drop lookahead, WebGL2 mood worlds, and a second-window fullscreen Stage output." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0b0e'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23f59e0b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="booth-body">
+  <div class="booth-shell">
+    <!-- Top Studio Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <h1 class="brand-title">AURA</h1>
+        </div>
+        <span class="brand-sub">LOOKAHEAD MOOD DJ / VJ BOOTH</span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-popout-stage" class="btn btn-amber" type="button">
+          <span id="stage-link-led" class="led"></span>
+          <span id="stage-link-label">Pop Out Stage Window</span>
+        </button>
+        <button id="btn-fullscreen-here" class="btn" type="button">Fullscreen Here</button>
+        <button id="btn-automix" class="btn btn-active" type="button" title="Automatically beatmatch and mix tracks on phrase cues">
+          AI Auto-Mix: ON
+        </button>
+        <button id="btn-mix-now" class="btn btn-teal" type="button" title="Start an 8-bar beatmatched bass-swap transition now (M)">
+          Mix Now
+        </button>
+        <button id="btn-record" class="btn" type="button" title="Record master DJ output to WebM audio">
+          <span id="rec-led" class="led"></span>
+          Rec Set
+        </button>
+        <div class="slider-col" style="width: 96px;">
+          <div class="slider-head">
+            <span>MASTER</span>
+            <span id="master-vol-val">92%</span>
+          </div>
+          <input id="master-vol" type="range" min="0" max="1" step="0.01" value="0.92" class="accent-amber" />
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Controller Grid -->
+    <main class="booth-grid">
+      <!-- Left: Stage Monitor + Dual Decks + Crossfader -->
+      <section class="left-column">
+        <!-- Live Stage Mirror -->
+        <div class="panel" style="padding: 10px;">
+          <div id="preview-wrap" class="stage-preview-wrap">
+            <canvas id="preview-canvas"></canvas>
+            <div class="preview-hud">
+              <div class="preview-hud-top">
+                <span id="hud-mood" class="hud-chip">STAGE · SOLAR DRIFT</span>
+                <span id="hud-lookahead" class="hud-chip">LOOKAHEAD READY</span>
+              </div>
+              <div class="preview-hud-bottom">
+                <span id="hud-now-playing" class="hud-chip">Press Play on Deck A or Mix Now to start</span>
+                <div class="meter-strip" aria-label="Frequency meters">
+                  <div id="meter-low" class="meter-bar"></div>
+                  <div id="meter-mid" class="meter-bar mid"></div>
+                  <div id="meter-high" class="meter-bar high"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dual Beatmatch Decks -->
+        <div class="decks-row">
+          <!-- DECK A -->
+          <article class="panel deck-card deck-a">
+            <div class="deck-head">
+              <div>
+                <span class="deck-id-badge">DECK A</span>
+                <div id="deckA-title" class="deck-track-title">Loading CC0 track…</div>
+                <div id="deckA-meta" class="deck-track-meta">Pre-analyzing waveform</div>
+              </div>
+              <div class="deck-bpm-readout">
+                <div id="deckA-bpm" class="deck-bpm-val">---.-</div>
+                <div id="deckA-time" class="deck-time-val">0:00 / 0:00</div>
+              </div>
+            </div>
+
+            <canvas id="deckA-wave" class="waveform-canvas"></canvas>
+
+            <div class="deck-transport">
+              <button id="deckA-play" class="btn btn-amber btn-sm" type="button">Play</button>
+              <button id="deckA-sync" class="btn btn-sm" type="button">Sync → B</button>
+              <button id="deckA-back4" class="btn btn-sm" type="button">-4B</button>
+              <button id="deckA-fwd4" class="btn btn-sm" type="button">+4B</button>
+              <button id="deckA-nudge-l" class="btn btn-sm" type="button">‹</button>
+              <button id="deckA-nudge-r" class="btn btn-sm" type="button">›</button>
+              <span id="deckA-drop" class="deck-track-meta" style="margin-left: auto;"></span>
+            </div>
+
+            <div class="deck-controls-grid">
+              <div class="slider-col">
+                <div class="slider-head"><span>LOW</span><span id="deckA-low-v">0dB</span></div>
+                <input id="deckA-low" type="range" min="-24" max="6" step="0.5" value="0" class="accent-amber" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>MID</span><span id="deckA-mid-v">0dB</span></div>
+                <input id="deckA-mid" type="range" min="-24" max="6" step="0.5" value="0" class="accent-amber" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>HIGH</span><span id="deckA-high-v">0dB</span></div>
+                <input id="deckA-high" type="range" min="-24" max="6" step="0.5" value="0" class="accent-amber" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>FILTER</span><span id="deckA-flt-v">0</span></div>
+                <input id="deckA-flt" type="range" min="-1" max="1" step="0.02" value="0" class="accent-amber" />
+              </div>
+              <div class="slider-col" style="grid-column: span 2;">
+                <div class="slider-head"><span>TEMPO</span><span id="deckA-rate-v">100.0%</span></div>
+                <input id="deckA-rate" type="range" min="0.78" max="1.25" step="0.002" value="1" class="accent-amber" />
+              </div>
+              <div class="slider-col" style="grid-column: span 2;">
+                <div class="slider-head"><span>LEVEL</span><span id="deckA-fader-v">100%</span></div>
+                <input id="deckA-fader" type="range" min="0" max="1" step="0.01" value="1" class="accent-amber" />
+              </div>
+            </div>
+          </article>
+
+          <!-- DECK B -->
+          <article class="panel deck-card deck-b">
+            <div class="deck-head">
+              <div>
+                <span class="deck-id-badge">DECK B</span>
+                <div id="deckB-title" class="deck-track-title">Standby</div>
+                <div id="deckB-meta" class="deck-track-meta">Load from crate or Auto-Mix</div>
+              </div>
+              <div class="deck-bpm-readout">
+                <div id="deckB-bpm" class="deck-bpm-val">---.-</div>
+                <div id="deckB-time" class="deck-time-val">0:00 / 0:00</div>
+              </div>
+            </div>
+
+            <canvas id="deckB-wave" class="waveform-canvas"></canvas>
+
+            <div class="deck-transport">
+              <button id="deckB-play" class="btn btn-teal btn-sm" type="button">Play</button>
+              <button id="deckB-sync" class="btn btn-sm" type="button">Sync → A</button>
+              <button id="deckB-back4" class="btn btn-sm" type="button">-4B</button>
+              <button id="deckB-fwd4" class="btn btn-sm" type="button">+4B</button>
+              <button id="deckB-nudge-l" class="btn btn-sm" type="button">‹</button>
+              <button id="deckB-nudge-r" class="btn btn-sm" type="button">›</button>
+              <span id="deckB-drop" class="deck-track-meta" style="margin-left: auto;"></span>
+            </div>
+
+            <div class="deck-controls-grid">
+              <div class="slider-col">
+                <div class="slider-head"><span>LOW</span><span id="deckB-low-v">0dB</span></div>
+                <input id="deckB-low" type="range" min="-24" max="6" step="0.5" value="0" class="accent-teal" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>MID</span><span id="deckB-mid-v">0dB</span></div>
+                <input id="deckB-mid" type="range" min="-24" max="6" step="0.5" value="0" class="accent-teal" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>HIGH</span><span id="deckB-high-v">0dB</span></div>
+                <input id="deckB-high" type="range" min="-24" max="6" step="0.5" value="0" class="accent-teal" />
+              </div>
+              <div class="slider-col">
+                <div class="slider-head"><span>FILTER</span><span id="deckB-flt-v">0</span></div>
+                <input id="deckB-flt" type="range" min="-1" max="1" step="0.02" value="0" class="accent-teal" />
+              </div>
+              <div class="slider-col" style="grid-column: span 2;">
+                <div class="slider-head"><span>TEMPO</span><span id="deckB-rate-v">100.0%</span></div>
+                <input id="deckB-rate" type="range" min="0.78" max="1.25" step="0.002" value="1" class="accent-teal" />
+              </div>
+              <div class="slider-col" style="grid-column: span 2;">
+                <div class="slider-head"><span>LEVEL</span><span id="deckB-fader-v">100%</span></div>
+                <input id="deckB-fader" type="range" min="0" max="1" step="0.01" value="1" class="accent-teal" />
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Crossfader & Transition Strip -->
+        <div class="panel mixer-strip">
+          <button id="xf-snap-a" class="btn btn-sm" type="button">A</button>
+          <div class="xf-track">
+            <div class="xf-labels">
+              <span>DECK A</span>
+              <span id="xf-status">CROSSFADER · EQUAL POWER</span>
+              <span>DECK B</span>
+            </div>
+            <input id="crossfader" class="crossfader" type="range" min="0" max="1" step="0.005" value="0" />
+          </div>
+          <button id="xf-snap-b" class="btn btn-sm" type="button">B</button>
+        </div>
+      </section>
+
+      <!-- Right: VJ Mood Worlds + Performance FX + Public Domain Crate -->
+      <aside class="right-column">
+        <!-- Mood Visual Worlds -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-label">Mood Worlds</span>
+            <button id="btn-auto-mood" class="btn btn-sm btn-active" type="button">Auto-Match Track</button>
+          </div>
+
+          <div id="mood-list" class="mood-list"></div>
+
+          <div class="vj-sliders">
+            <div class="slider-col">
+              <div class="slider-head"><span>INTENSITY</span><span id="vj-int-v">88%</span></div>
+              <input id="vj-intensity" type="range" min="0.25" max="1.35" step="0.01" value="0.88" class="accent-amber" />
+            </div>
+            <div class="slider-col">
+              <div class="slider-head"><span>FLOW</span><span id="vj-spd-v">1.0x</span></div>
+              <input id="vj-speed" type="range" min="0.2" max="2.0" step="0.05" value="1.0" class="accent-amber" />
+            </div>
+            <div class="slider-col">
+              <div class="slider-head"><span>REACT</span><span id="vj-rct-v">92%</span></div>
+              <input id="vj-react" type="range" min="0.1" max="1.4" step="0.02" value="0.92" class="accent-amber" />
+            </div>
+          </div>
+
+          <div class="panel-header" style="margin-bottom: 6px;">
+            <span class="panel-label">Live VJ FX Pads (Hold or Keys Q–T)</span>
+          </div>
+          <div class="fx-pads">
+            <button class="fx-pad" data-fx="fxFlash" type="button"><span>FLASH</span><span class="fx-key">Q</span></button>
+            <button class="fx-pad" data-fx="fxWarp" type="button"><span>WARP</span><span class="fx-key">W</span></button>
+            <button class="fx-pad" data-fx="fxMirror" type="button"><span>MIRROR</span><span class="fx-key">E</span></button>
+            <button class="fx-pad" data-fx="fxSolarize" type="button"><span>SOLAR</span><span class="fx-key">R</span></button>
+            <button class="fx-pad" data-fx="fxFreeze" type="button"><span>FREEZE</span><span class="fx-key">T</span></button>
+          </div>
+        </div>
+
+        <!-- Public Domain & Local File Crate -->
+        <div class="panel" style="flex: 1; display: flex; flex-direction: column;">
+          <div class="panel-header">
+            <span class="panel-label">Public Domain & Local Crate</span>
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-add-files" class="btn btn-sm" type="button">+ Files</button>
+              <button id="btn-open-folder" class="btn btn-sm" type="button">+ Folder</button>
+              <input id="file-input" type="file" accept="audio/*" multiple hidden />
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone">
+            <span>Drop MP3 / WAV / FLAC / OGG files here for ahead-of-time beat & drop analysis</span>
+          </div>
+
+          <div id="crate-list" class="crate-list"></div>
+
+          <div id="status-log" class="status-log">Ready · 5 CC0 Public Domain tracks bundled</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./src/controller.js"></script>
+</body>
+</html>
